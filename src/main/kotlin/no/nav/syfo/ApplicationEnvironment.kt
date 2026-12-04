@@ -105,9 +105,11 @@ data class Environment(
     val cronjobBehandlendeEnhetIntervalDelayMinutes: Long = getEnvVar("CRONJOB_BEHANDLENDE_ENHET_INTERVAL_DELAY_MINUTES").toLong(),
     val syfobehandlendeenhetApplicationName: String = "syfobehandlendeenhet",
     val oppgaveApplicationNameTeamAAP: String = "oppgave",
+    val modiapersonoversiktApiApplicationName: String = "modiapersonoversikt-api",
     val systemAPIAuthorizedConsumerApplicationNameList: List<String> = listOf(
         syfobehandlendeenhetApplicationName,
         oppgaveApplicationNameTeamAAP,
+        modiapersonoversiktApiApplicationName,
     ),
 )
 
