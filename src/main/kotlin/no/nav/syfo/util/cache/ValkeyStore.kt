@@ -3,12 +3,12 @@ package no.nav.syfo.util.cache
 import com.fasterxml.jackson.databind.ObjectMapper
 import no.nav.syfo.util.configuredJacksonMapper
 import org.slf4j.LoggerFactory
-import redis.clients.jedis.*
+import redis.clients.jedis.RedisClient
 import redis.clients.jedis.exceptions.JedisConnectionException
 import kotlin.reflect.KClass
 
 class ValkeyStore(
-    private val jedisPool: JedisPool,
+    private val redisClient: RedisClient,
 ) {
     val objectMapper: ObjectMapper = configuredJacksonMapper()
 
@@ -33,9 +33,7 @@ class ValkeyStore(
         key: String,
     ): String? {
         try {
-            jedisPool.resource.use { jedis ->
-                return jedis.get(key)
-            }
+            return redisClient.get(key)
         } catch (e: JedisConnectionException) {
             log.warn("Got connection error when fetching from valkey! Continuing without cached value", e)
             return null
@@ -60,9 +58,7 @@ class ValkeyStore(
         keyList: List<String>,
     ): List<String> {
         return try {
-            jedisPool.resource.use { jedis ->
-                jedis.mget(*keyList.toTypedArray()).filterNotNull()
-            }
+            redisClient.mget(*keyList.toTypedArray()).filterNotNull()
         } catch (e: JedisConnectionException) {
             log.warn("Got connection error when fetching from valkey! Continuing without cached value", e)
             emptyList()
@@ -84,13 +80,11 @@ class ValkeyStore(
         expireSeconds: Long,
     ) {
         try {
-            jedisPool.resource.use { jedis ->
-                jedis.setex(
-                    key,
-                    expireSeconds,
-                    value,
-                )
-            }
+            redisClient.setex(
+                key,
+                expireSeconds,
+                value,
+            )
         } catch (e: JedisConnectionException) {
             log.warn("Got connection error when storing in valkey! Continue without caching", e)
         }

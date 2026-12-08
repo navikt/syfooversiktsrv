@@ -12,10 +12,11 @@ import no.nav.syfo.infrastructure.clients.veileder.VeilederClient
 import no.nav.syfo.infrastructure.database.repository.PersonOversiktStatusRepository
 import no.nav.syfo.infrastructure.database.TransactionManager
 import no.nav.syfo.testutil.mock.*
+import redis.clients.jedis.ConnectionPoolConfig
 import redis.clients.jedis.DefaultJedisClientConfig
 import redis.clients.jedis.HostAndPort
-import redis.clients.jedis.JedisPool
-import redis.clients.jedis.JedisPoolConfig
+import redis.clients.jedis.RedisClient
+import redis.clients.jedis.SslOptions
 
 class ExternalMockEnvironment private constructor() {
     val applicationState: ApplicationState = testAppState()
@@ -23,14 +24,20 @@ class ExternalMockEnvironment private constructor() {
     val environment = testEnvironment()
     val redisConfig = environment.valkeyConfig
     var valkeyStore = ValkeyStore(
-        JedisPool(
-            JedisPoolConfig(),
-            HostAndPort(redisConfig.host, redisConfig.port),
-            DefaultJedisClientConfig.builder()
-                .ssl(redisConfig.ssl)
-                .password(redisConfig.valkeyPassword)
-                .build()
-        )
+        RedisClient.builder()
+            .poolConfig(ConnectionPoolConfig())
+            .hostAndPort(HostAndPort(redisConfig.host, redisConfig.port))
+            .clientConfig(
+                DefaultJedisClientConfig.builder()
+                    .password(redisConfig.valkeyPassword)
+                    .apply {
+                        if (redisConfig.ssl) {
+                            sslOptions(SslOptions.defaults())
+                        }
+                    }
+                    .build()
+            )
+            .build()
     )
 
     val mockHttpClient = mockHttpClient(environment = environment)

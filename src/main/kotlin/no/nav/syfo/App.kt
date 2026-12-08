@@ -32,10 +32,11 @@ import no.nav.syfo.infrastructure.database.repository.PersonOversiktStatusReposi
 import no.nav.syfo.infrastructure.database.TransactionManager
 import no.nav.syfo.infrastructure.kafka.launchKafkaModule
 import org.slf4j.LoggerFactory
+import redis.clients.jedis.ConnectionPoolConfig
 import redis.clients.jedis.DefaultJedisClientConfig
 import redis.clients.jedis.HostAndPort
-import redis.clients.jedis.JedisPool
-import redis.clients.jedis.JedisPoolConfig
+import redis.clients.jedis.RedisClient
+import redis.clients.jedis.SslOptions
 
 const val applicationPort = 8080
 
@@ -54,16 +55,22 @@ fun main() {
 
     val valkeyConfig = environment.valkeyConfig
     val valkeyStore = ValkeyStore(
-        JedisPool(
-            JedisPoolConfig(),
-            HostAndPort(valkeyConfig.host, valkeyConfig.port),
-            DefaultJedisClientConfig.builder()
-                .ssl(valkeyConfig.ssl)
-                .user(valkeyConfig.valkeyUsername)
-                .password(valkeyConfig.valkeyPassword)
-                .database(valkeyConfig.valkeyDB)
-                .build()
-        )
+        RedisClient.builder()
+            .poolConfig(ConnectionPoolConfig())
+            .hostAndPort(HostAndPort(valkeyConfig.host, valkeyConfig.port))
+            .clientConfig(
+                DefaultJedisClientConfig.builder()
+                    .user(valkeyConfig.valkeyUsername)
+                    .password(valkeyConfig.valkeyPassword)
+                    .database(valkeyConfig.valkeyDB)
+                    .apply {
+                        if (valkeyConfig.ssl) {
+                            sslOptions(SslOptions.defaults())
+                        }
+                    }
+                    .build()
+            )
+            .build()
     )
 
     val azureAdClient = AzureAdClient(
