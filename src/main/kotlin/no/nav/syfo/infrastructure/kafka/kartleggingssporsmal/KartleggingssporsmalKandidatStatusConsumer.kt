@@ -31,14 +31,14 @@ class KartleggingssporsmalKandidatStatusConsumer(
         }
     }
 
-    private fun processRecords(records: ConsumerRecords<String, KartleggingssporsmalKandidatStatusRecord>): List<Result<Int>> {
+    private fun processRecords(records: ConsumerRecords<String, KartleggingssporsmalKandidatStatusRecord>): List<Int> {
         val validRecords = records.requireNoNulls()
         return validRecords.map { record ->
             val recordValue = record.value()
             personoversiktStatusService.upsertKartleggingssporsmalKandidatStatus(
                 personident = PersonIdent(recordValue.personident),
                 isAktivKandidat = recordValue.isAktivKandidat(),
-            )
+            ).getOrThrow()
         }
     }
 
@@ -66,7 +66,7 @@ data class KartleggingssporsmalKandidatStatusRecord(
     val kandidatUuid: UUID,
     val personident: String,
     val createdAt: OffsetDateTime,
-    val status: String, // KANDIDAT, SVAR_MOTTATT, FERDIG_BEHANDLET
+    val status: String, // KANDIDAT, SVAR_MOTTATT, FERDIGBEHANDLET
 )
 
 private fun KartleggingssporsmalKandidatStatusRecord.isAktivKandidat(): Boolean = status == "SVAR_MOTTATT"
