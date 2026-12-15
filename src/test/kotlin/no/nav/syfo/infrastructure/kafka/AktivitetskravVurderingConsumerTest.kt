@@ -5,6 +5,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.runBlocking
+import no.nav.syfo.application.PersonoversiktStatusService
 import no.nav.syfo.domain.PersonIdent
 import no.nav.syfo.domain.PersonOversiktStatus
 import no.nav.syfo.infrastructure.database.queries.createPersonOversiktStatus
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -172,5 +174,29 @@ class AktivitetskravVurderingConsumerTest {
         )
         assertNotNull(personstatus)
         assertFalse(personstatus!!.isAktivAktivitetskravvurdering)
+    }
+
+    @Test
+    fun `Does not commit offset when updating personoversikt status fails`() {
+        val failure = RuntimeException("Database update failed")
+        val failingService = mockk<PersonoversiktStatusService>()
+        every {
+            failingService.upsertAktivitetskravvurderingStatus(
+                personident = PersonIdent(aktivitetskravVurderingNy.personIdent),
+                isAktivVurdering = true,
+            )
+        } returns Result.failure(failure)
+        val consumer = AktivitetskravVurderingConsumer(failingService)
+        consumerMock.mockPollConsumerRecords(
+            recordValue = aktivitetskravVurderingNy,
+            topic = AKTIVITETSKRAV_VURDERING_TOPIC,
+        )
+
+        val thrown = assertFailsWith<RuntimeException> {
+            runBlocking { consumer.pollAndProcessRecords(consumerMock) }
+        }
+
+        assertEquals(failure, thrown)
+        verify(exactly = 0) { consumerMock.commitSync() }
     }
 }

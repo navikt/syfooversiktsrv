@@ -5,6 +5,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.runBlocking
+import no.nav.syfo.application.PersonoversiktStatusService
 import no.nav.syfo.domain.PersonIdent
 import no.nav.syfo.domain.PersonOversiktStatus
 import no.nav.syfo.infrastructure.database.queries.createPersonOversiktStatus
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import java.time.OffsetDateTime
 import java.util.*
+import kotlin.test.assertFailsWith
 
 class SenOppfolgingKandidatStatusConsumerTest {
     private val externalMockEnvironment = ExternalMockEnvironment.instance
@@ -135,5 +137,29 @@ class SenOppfolgingKandidatStatusConsumerTest {
         assertNotNull(updatedPersonstatus)
         assertEquals(kandidatStatusFerdigbehandletRecord.personident, updatedPersonstatus!!.fnr)
         assertFalse(updatedPersonstatus.isAktivSenOppfolgingKandidat)
+    }
+
+    @Test
+    fun `Does not commit offset when updating personoversikt status fails`() {
+        val failure = RuntimeException("Database update failed")
+        val failingService = mockk<PersonoversiktStatusService>()
+        every {
+            failingService.upsertSenOppfolgingKandidat(
+                personident = PersonIdent(kandidatStatusRecord.personident),
+                isAktivKandidat = true,
+            )
+        } returns Result.failure(failure)
+        val consumer = SenOppfolgingKandidatStatusConsumer(failingService)
+        kafkaConsumer.mockPollConsumerRecords(
+            recordValue = kandidatStatusRecord,
+            topic = SenOppfolgingKandidatStatusConsumer.SEN_OPPFOLGING_KANDIDAT_STATUS_TOPIC,
+        )
+
+        val thrown = assertFailsWith<RuntimeException> {
+            runBlocking { consumer.pollAndProcessRecords(kafkaConsumer) }
+        }
+
+        assertEquals(failure, thrown)
+        verify(exactly = 0) { kafkaConsumer.commitSync() }
     }
 }

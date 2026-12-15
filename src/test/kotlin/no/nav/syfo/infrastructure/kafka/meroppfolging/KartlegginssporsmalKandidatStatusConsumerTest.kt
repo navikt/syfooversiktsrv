@@ -159,6 +159,10 @@ class KartlegginssporsmalKandidatStatusConsumerTest {
         val consumer = KartleggingssporsmalKandidatStatusConsumer(personoversiktStatusService = failingService)
         kafkaConsumer.mockPollConsumerRecords(
             recordValue = kandidatStatusSvarMottattRecord.copy(status = "FERDIGBEHANDLET"),
+            recordValue2 = kandidatStatusSvarMottattRecord.copy(
+                kandidatUuid = UUID.randomUUID(),
+                status = "FERDIGBEHANDLET",
+            ),
             topic = KartleggingssporsmalKandidatStatusConsumer.KARTLEGGINGSSPORSMAL_KANDIDAT_STATUS_TOPIC,
         )
 
@@ -167,6 +171,12 @@ class KartlegginssporsmalKandidatStatusConsumerTest {
         }
 
         assertEquals(failure, thrown)
+        verify(exactly = 1) {
+            failingService.upsertKartleggingssporsmalKandidatStatus(
+                personident = PersonIdent(ARBEIDSTAKER_FNR),
+                isAktivKandidat = false,
+            )
+        }
         verify(exactly = 0) { kafkaConsumer.commitSync() }
     }
 }

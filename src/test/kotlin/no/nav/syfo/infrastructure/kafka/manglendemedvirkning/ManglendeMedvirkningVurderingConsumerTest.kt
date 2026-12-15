@@ -5,6 +5,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.runBlocking
+import no.nav.syfo.application.PersonoversiktStatusService
 import no.nav.syfo.domain.PersonIdent
 import no.nav.syfo.domain.PersonOversiktStatus
 import no.nav.syfo.infrastructure.database.queries.createPersonOversiktStatus
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.*
+import kotlin.test.assertFailsWith
 
 class ManglendeMedvirkningVurderingConsumerTest {
     private val externalMockEnvironment = ExternalMockEnvironment.instance
@@ -144,5 +146,29 @@ class ManglendeMedvirkningVurderingConsumerTest {
         val updatedPersonOversiktStatus = personOversiktStatusRepository.getPersonOversiktStatus(personident)
         assertTrue(updatedPersonOversiktStatus?.isAktivManglendeMedvirkningVurdering == true)
         assertEquals(personident.value, updatedPersonOversiktStatus?.fnr)
+    }
+
+    @Test
+    fun `Does not commit offset when updating personoversikt status fails`() {
+        val failure = RuntimeException("Database update failed")
+        val failingService = mockk<PersonoversiktStatusService>()
+        every {
+            failingService.upsertManglendeMedvirkningStatus(
+                personident = personident,
+                isAktivVurdering = true,
+            )
+        } returns Result.failure(failure)
+        val consumer = ManglendeMedvirkningVurderingConsumer(failingService)
+        kafkaConsumer.mockPollConsumerRecords(
+            recordValue = forhandsvarselVurderingRecord,
+            topic = "teamsykefravr.manglende-medvirkning-vurdering",
+        )
+
+        val thrown = assertFailsWith<RuntimeException> {
+            runBlocking { consumer.pollAndProcessRecords(kafkaConsumer) }
+        }
+
+        assertEquals(failure, thrown)
+        verify(exactly = 0) { kafkaConsumer.commitSync() }
     }
 }
