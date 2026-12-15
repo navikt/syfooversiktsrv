@@ -5,6 +5,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.runBlocking
+import no.nav.syfo.application.PersonoversiktStatusService
 import no.nav.syfo.domain.PersonIdent
 import no.nav.syfo.domain.PersonOversiktStatus
 import no.nav.syfo.infrastructure.kafka.kartleggingssporsmal.KartleggingssporsmalKandidatStatusConsumer
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import java.time.OffsetDateTime
 import java.util.*
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 
 class KartlegginssporsmalKandidatStatusConsumerTest {
@@ -117,9 +119,9 @@ class KartlegginssporsmalKandidatStatusConsumerTest {
     }
 
     @Test
-    fun `Consumes kartleggingssporsmal kandidatstatus FERDIG_BEHANDLET and updates personoversikt status from true to false`() {
+    fun `Consumes kartleggingssporsmal kandidatstatus FERDIGBEHANDLET and updates personoversikt status from true to false`() {
         val kandidatStatusFerdigbehandletRecord = kandidatStatusSvarMottattRecord.copy(
-            status = "FERDIG_BEHANDLET",
+            status = "FERDIGBEHANDLET",
         )
         val personoversiktStatus = PersonOversiktStatus(
             fnr = ARBEIDSTAKER_FNR,
@@ -142,5 +144,29 @@ class KartlegginssporsmalKandidatStatusConsumerTest {
         assertNotNull(personstatus)
         assertEquals(kandidatStatusSvarMottattRecord.personident, personstatus.fnr)
         assertFalse(personstatus.isAktivKartleggingssporsmalVurdering)
+    }
+
+    @Test
+    fun `Does not commit offset when updating personoversikt status fails`() {
+        val failure = RuntimeException("Database update failed")
+        val failingService = mockk<PersonoversiktStatusService>()
+        every {
+            failingService.upsertKartleggingssporsmalKandidatStatus(
+                personident = PersonIdent(ARBEIDSTAKER_FNR),
+                isAktivKandidat = false,
+            )
+        } returns Result.failure(failure)
+        val consumer = KartleggingssporsmalKandidatStatusConsumer(personoversiktStatusService = failingService)
+        kafkaConsumer.mockPollConsumerRecords(
+            recordValue = kandidatStatusSvarMottattRecord.copy(status = "FERDIGBEHANDLET"),
+            topic = KartleggingssporsmalKandidatStatusConsumer.KARTLEGGINGSSPORSMAL_KANDIDAT_STATUS_TOPIC,
+        )
+
+        val thrown = assertFailsWith<RuntimeException> {
+            runBlocking { consumer.pollAndProcessRecords(kafkaConsumer) }
+        }
+
+        assertEquals(failure, thrown)
+        verify(exactly = 0) { kafkaConsumer.commitSync() }
     }
 }
