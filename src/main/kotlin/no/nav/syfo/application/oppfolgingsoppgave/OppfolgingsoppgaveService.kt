@@ -26,10 +26,13 @@ class OppfolgingsoppgaveService(
                 personOversiktStatus = personoversiktStatus,
             )
         } else {
-            personOversiktStatusRepository.updateOppfolgingsoppgave(
+            val result = personOversiktStatusRepository.updateOppfolgingsoppgave(
                 personIdent = personIdent,
                 isActive = isActiveOppfolgingsoppgave,
             )
+            if (result.isFailure) {
+                throw result.exceptionOrNull() ?: Exception("Unknown error while updating PersonOversiktStatus")
+            }
         }
 
         COUNT_KAFKA_CONSUMER_TRENGER_OPPFOLGING_READ.increment()

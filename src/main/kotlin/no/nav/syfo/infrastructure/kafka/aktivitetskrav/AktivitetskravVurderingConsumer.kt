@@ -7,7 +7,6 @@ import org.apache.kafka.clients.consumer.ConsumerRecords
 import org.apache.kafka.clients.consumer.KafkaConsumer
 import org.slf4j.LoggerFactory
 import java.time.Duration
-import kotlin.collections.forEach
 import kotlin.collections.isNotEmpty
 import kotlin.collections.partition
 import kotlin.jvm.java
@@ -26,19 +25,19 @@ class AktivitetskravVurderingConsumer(
         }
     }
 
-    private fun processRecords(records: ConsumerRecords<String, AktivitetskravVurderingRecord>) {
+    private fun processRecords(records: ConsumerRecords<String, AktivitetskravVurderingRecord>): List<Int> {
         val (tombstoneRecords, validRecords) = records.partition { it.value() == null }
         if (tombstoneRecords.isNotEmpty()) {
             val numberOfTombstones = tombstoneRecords.size
             log.error("Value of $numberOfTombstones ConsumerRecord are null, most probably due to a tombstone. Contact the owner of the topic if an error is suspected")
         }
-        validRecords.forEach { record ->
+        return validRecords.map { record ->
             log.info("Received ${AktivitetskravVurderingRecord::class.java.simpleName} with key=${record.key()}, ready to process.")
             val vurdering = record.value()
             personoversiktStatusService.upsertAktivitetskravvurderingStatus(
                 personident = PersonIdent(vurdering.personIdent),
                 isAktivVurdering = !vurdering.isFinal,
-            )
+            ).getOrThrow()
         }
     }
 
