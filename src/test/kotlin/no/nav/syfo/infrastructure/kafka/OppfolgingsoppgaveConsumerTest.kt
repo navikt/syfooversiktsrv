@@ -5,6 +5,8 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.runBlocking
+import no.nav.syfo.application.IPersonOversiktStatusRepository
+import no.nav.syfo.application.PersonBehandlendeEnhetService
 import no.nav.syfo.application.oppfolgingsoppgave.OppfolgingsoppgaveRecord
 import no.nav.syfo.application.oppfolgingsoppgave.OppfolgingsoppgaveService
 import no.nav.syfo.domain.PersonIdent
@@ -23,6 +25,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.LocalDate
+import kotlin.test.assertFailsWith
 
 class OppfolgingsoppgaveConsumerTest {
     private val externalMockEnvironment = ExternalMockEnvironment.instance
@@ -44,6 +47,36 @@ class OppfolgingsoppgaveConsumerTest {
         database.resetDatabase()
         clearMocks(kafkaConsumerMock)
         every { kafkaConsumerMock.commitSync() } returns Unit
+    }
+
+    @Test
+    fun `Does not commit offset when updating personoversikt status fails`() {
+        val failure = RuntimeException("Database update failed")
+        val personident = PersonIdent(UserConstants.ARBEIDSTAKER_FNR)
+        val repository = mockk<IPersonOversiktStatusRepository>()
+        every { repository.getPersonOversiktStatus(personident) } returns PersonOversiktStatus(fnr = personident.value)
+        every {
+            repository.updateOppfolgingsoppgave(
+                personIdent = personident,
+                isActive = false,
+            )
+        } returns Result.failure(failure)
+        val service = OppfolgingsoppgaveService(
+            personBehandlendeEnhetService = mockk<PersonBehandlendeEnhetService>(),
+            personOversiktStatusRepository = repository,
+        )
+        val consumer = OppfolgingsoppgaveConsumer(service)
+        mockIncomingKafkaRecord(
+            kafkaRecord = generateKafkaHuskelapp(isActive = false, frist = null),
+            kafkaConsumerMock = kafkaConsumerMock,
+        )
+
+        val thrown = assertFailsWith<RuntimeException> {
+            runBlocking { consumer.pollAndProcessRecords(kafkaConsumerMock) }
+        }
+
+        assertEquals(failure, thrown)
+        verify(exactly = 0) { kafkaConsumerMock.commitSync() }
     }
 
     @Nested

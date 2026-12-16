@@ -29,14 +29,14 @@ class SenOppfolgingKandidatStatusConsumer(
         }
     }
 
-    private fun processRecords(records: ConsumerRecords<String, KandidatStatusRecord>): List<Result<Int>> {
+    private fun processRecords(records: ConsumerRecords<String, KandidatStatusRecord>): List<Int> {
         val validRecords = records.requireNoNulls()
         return validRecords.map { record ->
             val recordValue = record.value()
             personoversiktStatusService.upsertSenOppfolgingKandidat(
                 personident = PersonIdent(recordValue.personident),
                 isAktivKandidat = recordValue.status.isActive,
-            )
+            ).getOrThrow()
         }
     }
 

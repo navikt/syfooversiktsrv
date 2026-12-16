@@ -28,14 +28,14 @@ class ArbeidsuforhetvurderingConsumer(
         }
     }
 
-    private fun processRecords(records: ConsumerRecords<String, ArbeidsuforhetvurderingRecord>): List<Result<Int>> {
+    private fun processRecords(records: ConsumerRecords<String, ArbeidsuforhetvurderingRecord>): List<Int> {
         val validRecords = records.requireNoNulls()
         return validRecords.map { record ->
             val recordValue = record.value()
             personoversiktStatusService.updateArbeidsuforhetvurderingStatus(
                 personident = PersonIdent(recordValue.personident),
                 isAktivVurdering = !recordValue.isFinal,
-            )
+            ).getOrThrow()
         }
     }
 

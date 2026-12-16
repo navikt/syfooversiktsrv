@@ -42,14 +42,14 @@ class ManglendeMedvirkningVurderingConsumer(
         )
     }
 
-    private fun processRecords(records: ConsumerRecords<String, VurderingRecord>): List<Result<Int>> {
+    private fun processRecords(records: ConsumerRecords<String, VurderingRecord>): List<Int> {
         val validRecords = records.requireNoNulls()
         return validRecords.map { record ->
             val recordValue = record.value()
             personoversiktStatusService.upsertManglendeMedvirkningStatus(
                 personident = PersonIdent(recordValue.personident),
                 isAktivVurdering = recordValue.vurderingType.isActive,
-            )
+            ).getOrThrow()
         }
     }
 
