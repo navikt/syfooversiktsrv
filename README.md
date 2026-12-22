@@ -9,6 +9,10 @@ relevant persons and information on them.
 * JUnit
 * Postgres
 
+## Requirements
+
+* JDK 25
+
 ## Buil and run local
 
 * First start the database:

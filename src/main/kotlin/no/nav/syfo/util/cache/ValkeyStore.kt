@@ -5,6 +5,7 @@ import no.nav.syfo.util.configuredJacksonMapper
 import org.slf4j.LoggerFactory
 import redis.clients.jedis.RedisClient
 import redis.clients.jedis.exceptions.JedisConnectionException
+import redis.clients.jedis.params.SetParams
 import kotlin.reflect.KClass
 
 class ValkeyStore(
@@ -80,10 +81,10 @@ class ValkeyStore(
         expireSeconds: Long,
     ) {
         try {
-            redisClient.setex(
+            redisClient.set(
                 key,
-                expireSeconds,
                 value,
+                SetParams().ex(expireSeconds),
             )
         } catch (e: JedisConnectionException) {
             log.warn("Got connection error when storing in valkey! Continue without caching", e)
